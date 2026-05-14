@@ -1,7 +1,7 @@
 export type RenderMode = "ascii" | "block" | "pixel" | "sixel";
 export type ColorDepth = "truecolor" | "256" | "mono";
 export type Charset = "standard" | "dense" | "sparse" | "blocks" | "custom";
-export type OutputFormat = "png" | "gif" | "txt" | "ans" | "mp4";
+export type OutputFormat = "png" | "gif" | "video" | "txt" | "ans";
 
 export interface RenderOptions {
   mode: RenderMode;

@@ -13,6 +13,11 @@ import {
   frameToText,
 } from "../lib/export";
 import { encodeGif } from "../lib/gif-export";
+import {
+  encodeVideoFromAnimated,
+  encodeVideoFromSource,
+  isVideoExportSupported,
+} from "../lib/video-export";
 import { captureVideoFrame } from "../lib/input";
 import { drawFrameToCanvas, renderFrame } from "../lib/renderers";
 import type {
@@ -251,6 +256,45 @@ export function Convert({
           setDownloading({ pct, label: `ENCODING GIF ${Math.round(pct * 100)}%` }),
         );
         downloadBlob(blob, `${baseFilename}.gif`);
+      } else if (outputFormat === "video") {
+        if (input.kind === "image") {
+          // Static images can't be video — fall back to PNG
+          downloadCanvasPng(canvasRef.current!, `${baseFilename}.png`);
+          return;
+        }
+        setDownloading({ pct: 0, label: "ENCODING VIDEO" });
+        const renderTarget = document.createElement("canvas");
+        renderTarget.width = canvasRef.current!.width;
+        if (input.kind === "video" && input.videoEl) {
+          const { blob, ext } = await encodeVideoFromSource(
+            input.videoEl,
+            renderTarget,
+            options,
+            {
+              onProgress: (pct) =>
+                setDownloading({
+                  pct,
+                  label: `RECORDING ${Math.round(pct * 100)}%`,
+                }),
+              maxDurationSec: 120,
+            },
+          );
+          downloadBlob(blob, `${baseFilename}.${ext}`);
+        } else if (input.kind === "gif" && input.animated) {
+          const { blob, ext } = await encodeVideoFromAnimated(
+            input.animated,
+            renderTarget,
+            options,
+            {
+              onProgress: (pct) =>
+                setDownloading({
+                  pct,
+                  label: `RECORDING ${Math.round(pct * 100)}%`,
+                }),
+            },
+          );
+          downloadBlob(blob, `${baseFilename}.${ext}`);
+        }
       }
     } finally {
       setDownloading(null);
@@ -279,30 +323,96 @@ export function Convert({
 
   const showTransport = input.kind === "gif" || input.kind === "video";
 
-  return (
-    <div className="min-h-screen">
-      <TopBar />
+  const outputOptions = (
+    [
+      { v: "png", l: "PNG", on: true },
+      { v: "gif", l: "GIF", on: input.kind !== "image" },
+      {
+        v: "video",
+        l: "VIDEO",
+        on: input.kind !== "image" && isVideoExportSupported(),
+      },
+      { v: "txt", l: "TXT", on: true },
+      { v: "ans", l: "ANS", on: true },
+    ] as { v: OutputFormat; l: string; on: boolean }[]
+  ).filter((o) => o.on);
 
-      <main className="mx-auto max-w-[1500px] px-6 py-6">
-        <div className="mb-4 flex items-center gap-3">
-          <BrutButton size="sm" variant="ghost" onClick={onBack}>
-            ← BACK
+  const downloadCard = (
+    <div className="relative border-[3px] border-ink bg-bone p-4 shadow-brut">
+      <div className="absolute -top-3 left-3 bg-ink px-2 py-0.5 text-[10px] font-bold tracking-widest text-paper">
+        OUTPUT
+      </div>
+      <div className="mt-1 grid grid-cols-3 gap-2">
+        {outputOptions.map((o) => (
+          <BrutButton
+            key={o.v}
+            size="sm"
+            active={outputFormat === o.v}
+            onClick={() => setOutputFormat(o.v)}
+          >
+            {o.l}
           </BrutButton>
-          <span className="font-mono text-sm font-bold">{sourceLabel}</span>
+        ))}
+      </div>
+
+      <button
+        onClick={handleDownload}
+        disabled={!!downloading}
+        className="brut-press mt-5 block w-full border-[3px] border-ink bg-lime py-4 text-base font-bold uppercase tracking-widest shadow-brut disabled:opacity-50 sm:text-lg"
+      >
+        {downloading
+          ? "…WORKING…"
+          : `DOWNLOAD ${
+              outputFormat === "video" ? "VIDEO" : `.${outputFormat.toUpperCase()}`
+            }`}
+      </button>
+
+      <button
+        onClick={handleCopyAnsi}
+        className="brut-press-sm mt-3 block w-full border-[3px] border-ink bg-paper py-2 text-xs font-bold uppercase tracking-widest shadow-brut-sm"
+      >
+        {copyHint ?? "COPY ESCAPE CODES"}
+      </button>
+      <p className="mt-3 text-[10px] leading-snug text-ink/60">
+        PNG = single rendered frame. GIF = animated, capped at 8s. VIDEO =
+        full-length recording with audio (mp4 on safari, webm elsewhere).
+        TXT/ANS = current frame.
+      </p>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen pb-24 lg:pb-0">
+      <TopBar filename={input.filename} onBack={onBack} />
+
+      <main className="mx-auto max-w-[1500px] px-4 py-4 sm:px-6 sm:py-6">
+        <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4 sm:gap-3">
+          <span className="font-mono text-xs font-bold sm:text-sm md:hidden">
+            {input.filename}
+          </span>
+          <span className="hidden font-mono text-xs font-bold text-ink/60 md:inline-block">
+            {sourceLabel}
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr] lg:gap-6">
           {/* Render canvas */}
           <div className="border-[3px] border-ink bg-canvas shadow-brut">
-            <div className="border-b-[3px] border-ink bg-ink px-3 py-2">
-              <span className="font-mono text-xs font-bold text-paper">
+            <div className="flex items-center justify-between border-b-[3px] border-ink bg-ink px-3 py-2">
+              <span className="truncate font-mono text-[10px] font-bold text-paper sm:text-xs">
                 {sourceLabel.toUpperCase()}
               </span>
+              {(input.kind === "gif" || input.kind === "video") && (
+                <span className="flex items-center gap-1.5 text-[10px] font-bold text-orange">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-orange cursor-blink" />
+                  LIVE
+                </span>
+              )}
             </div>
             <div
               ref={containerRef}
               className="relative bg-canvas"
-              style={{ minHeight: 360 }}
+              style={{ minHeight: 240 }}
             >
               <canvas
                 ref={canvasRef}
@@ -311,11 +421,11 @@ export function Convert({
               />
               <div className="scanlines pointer-events-none absolute inset-0" />
               {downloading && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/80 font-mono text-lime">
-                  <div className="text-xs font-bold uppercase tracking-widest">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/85 px-4 font-mono text-lime">
+                  <div className="text-xs font-bold uppercase tracking-widest sm:text-sm">
                     {downloading.label}
                   </div>
-                  <pre className="mt-3 text-sm">
+                  <pre className="mt-3 text-[10px] sm:text-sm">
                     [
                     {"█".repeat(Math.floor(downloading.pct * 20)).padEnd(20, "░")}
                     ] {Math.round(downloading.pct * 100)}%
@@ -336,60 +446,57 @@ export function Convert({
             )}
           </div>
 
-          {/* Options + download */}
-          <div className="flex flex-col gap-5">
+          {/* Desktop side panel */}
+          <div className="hidden flex-col gap-5 lg:flex">
             <OptionsPanel options={options} onChange={setOptions} />
-
-            {/* Output / download */}
-            <div className="relative border-[3px] border-ink bg-bone p-4 shadow-brut">
-              <div className="absolute -top-3 left-3 bg-ink px-2 py-0.5 text-[10px] font-bold tracking-widest text-paper">
-                OUTPUT
-              </div>
-              <div className="mt-1 grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { v: "png", l: "PNG" },
-                    { v: "gif", l: "GIF" },
-                    { v: "txt", l: "TXT" },
-                    { v: "ans", l: "ANS" },
-                  ] as { v: OutputFormat; l: string }[]
-                ).map((o) => (
-                  <BrutButton
-                    key={o.v}
-                    size="sm"
-                    active={outputFormat === o.v}
-                    onClick={() => setOutputFormat(o.v)}
-                  >
-                    {o.l}
-                  </BrutButton>
-                ))}
-              </div>
-
-              <button
-                onClick={handleDownload}
-                disabled={!!downloading}
-                className="brut-press mt-5 block w-full border-[3px] border-ink bg-lime py-4 text-lg font-bold uppercase tracking-widest shadow-brut disabled:opacity-50"
-              >
-                {downloading ? "…WORKING…" : `DOWNLOAD .${outputFormat.toUpperCase()}`}
-              </button>
-
-              <button
-                onClick={handleCopyAnsi}
-                className="brut-press-sm mt-3 block w-full border-[3px] border-ink bg-paper py-2 text-xs font-bold uppercase tracking-widest shadow-brut-sm"
-              >
-                {copyHint ?? "COPY ESCAPE CODES"}
-              </button>
-              <p className="mt-3 text-[10px] leading-snug text-ink/60">
-                PNG = single rendered frame. GIF = animated (video capped at 8s,
-                12fps). TXT/ANS = current frame. ANS pastes into any truecolor
-                terminal.
-              </p>
-            </div>
+            {downloadCard}
           </div>
+
+          {/* Mobile / tablet: download card inline, options open as a drawer */}
+          <div className="lg:hidden">{downloadCard}</div>
         </div>
       </main>
 
+      {/* Mobile options drawer */}
+      <MobileOptionsDrawer>
+        <OptionsPanel options={options} onChange={setOptions} />
+      </MobileOptionsDrawer>
+
       <Footer />
     </div>
+  );
+}
+
+function MobileOptionsDrawer({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {/* Floating action button */}
+      <button
+        onClick={() => setOpen(true)}
+        className="brut-press fixed bottom-4 left-4 right-4 z-40 border-[3px] border-ink bg-lime py-3 text-sm font-bold uppercase tracking-widest shadow-brut lg:hidden"
+      >
+        ⬆ CONFIGURE
+      </button>
+      {/* Drawer overlay */}
+      {open && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/60 lg:hidden">
+          <div className="border-t-[3px] border-ink bg-paper">
+            <div className="flex items-center justify-between border-b-[3px] border-ink bg-ink px-4 py-2 text-paper">
+              <span className="font-bold uppercase tracking-widest">
+                ⚙ OPTIONS
+              </span>
+              <button
+                onClick={() => setOpen(false)}
+                className="brut-press-sm border-[3px] border-paper bg-paper px-3 py-1 text-xs font-bold text-ink shadow-[2px_2px_0_0_#c6f432]"
+              >
+                ✕ CLOSE
+              </button>
+            </div>
+            <div className="max-h-[70vh] overflow-y-auto p-4">{children}</div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

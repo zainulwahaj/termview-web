@@ -1,7 +1,10 @@
 import type { FrameSource } from "./types";
 
-/** High-contrast synthetic demo image — bold colors that render well in every mode. */
-export function makeDemoImage(): FrameSource {
+/**
+ * High-contrast synthetic demo image — bold colors that render well in every mode.
+ * Pass `t` in 0..1 to get an animated variant (sun arc, twinkling stars, color shift).
+ */
+export function makeDemoImage(t: number = 0): FrameSource {
   const W = 640;
   const H = 420;
   const c = document.createElement("canvas");
@@ -9,34 +12,40 @@ export function makeDemoImage(): FrameSource {
   c.height = H;
   const ctx = c.getContext("2d")!;
 
-  // Sunset gradient
+  // Sky color shifts with time (day → sunset → night cycle)
+  const phase = t % 1;
+  // Sun moves along an arc, dipping below the horizon and back
+  const sunX = W * (0.15 + phase * 0.7);
+  const sunYBase = H * 0.32;
+  const sunArc = Math.sin(phase * Math.PI) * H * 0.25;
+  const sunY = sunYBase + (H * 0.2 - sunArc);
+
+  // Sky gradient — interpolate sunset colors
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#ff5c1f"); // orange
-  g.addColorStop(0.45, "#ffd23f"); // yellow
-  g.addColorStop(0.65, "#c6f432"); // lime band
-  g.addColorStop(1, "#2e4cff"); // cobalt
+  // Top: hot orange at start, deep blue at end
+  const topR = Math.round(255 - phase * 200);
+  const topG = Math.round(92 + phase * 30);
+  const topB = Math.round(31 + phase * 100);
+  g.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
+  g.addColorStop(0.45, `rgb(${Math.round(255 - phase * 100)}, ${Math.round(210 - phase * 80)}, ${Math.round(63 + phase * 60)})`);
+  g.addColorStop(0.65, "#c6f432");
+  g.addColorStop(1, "#2e4cff");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  // Sun
-  ctx.fillStyle = "#fff8dc";
-  ctx.beginPath();
-  ctx.arc(W * 0.7, H * 0.32, 46, 0, Math.PI * 2);
-  ctx.fill();
   // Sun halo
-  const halo = ctx.createRadialGradient(
-    W * 0.7,
-    H * 0.32,
-    46,
-    W * 0.7,
-    H * 0.32,
-    140,
-  );
+  const halo = ctx.createRadialGradient(sunX, sunY, 46, sunX, sunY, 140);
   halo.addColorStop(0, "rgba(255,248,220,0.6)");
   halo.addColorStop(1, "rgba(255,248,220,0)");
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(W * 0.7, H * 0.32, 140, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 140, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sun
+  ctx.fillStyle = "#fff8dc";
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 46, 0, Math.PI * 2);
   ctx.fill();
 
   // Mountain range silhouette
@@ -69,15 +78,24 @@ export function makeDemoImage(): FrameSource {
   ctx.closePath();
   ctx.fill();
 
-  // A couple of stars
-  ctx.fillStyle = "#fff8dc";
-  for (const [x, y] of [
-    [0.12, 0.1],
-    [0.22, 0.18],
-    [0.4, 0.08],
-    [0.85, 0.05],
-  ]) {
-    ctx.fillRect(x * W, y * H, 2, 2);
+  // Twinkling stars — visible at later phase, twinkling driven by t
+  const starAlpha = Math.max(0, phase - 0.3) * 1.4;
+  if (starAlpha > 0) {
+    const stars: [number, number, number][] = [
+      [0.12, 0.1, 0],
+      [0.22, 0.18, 1.3],
+      [0.4, 0.08, 2.6],
+      [0.85, 0.05, 0.7],
+      [0.55, 0.15, 1.9],
+      [0.95, 0.22, 3.1],
+      [0.05, 0.25, 2.0],
+    ];
+    for (const [x, y, off] of stars) {
+      const tw = 0.5 + 0.5 * Math.sin((t * 8 + off) * Math.PI);
+      ctx.fillStyle = `rgba(255,248,220,${starAlpha * tw})`;
+      const sz = 2 + tw * 2;
+      ctx.fillRect(x * W - sz / 2, y * H - sz / 2, sz, sz);
+    }
   }
 
   return {

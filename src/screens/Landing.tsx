@@ -2,6 +2,7 @@ import { DemoStrip } from "../components/DemoStrip";
 import { UploadZone } from "../components/UploadZone";
 import { TopBar } from "../components/TopBar";
 import { Footer } from "../components/Footer";
+import { Typewriter } from "../components/Typewriter";
 
 type SampleKind = "sunset" | "rings" | "abstract";
 
@@ -37,41 +38,65 @@ export function Landing({
     <div className="min-h-screen">
       <TopBar />
 
-      <main className="mx-auto max-w-[1400px] px-6 py-12">
+      <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 sm:py-12">
         {/* Hero */}
-        <section className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
-          <div>
-            <h1 className="text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl">
+        <section className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-12">
+          <div className="order-2 lg:order-1">
+            <h1
+              className="font-bold uppercase leading-[0.95] tracking-tight"
+              style={{ fontSize: "clamp(2.25rem, 7vw, 5.25rem)" }}
+            >
               PUT YOUR<br />
               FILES IN THE<br />
-              <span className="bg-lime px-2">TERMINAL.</span>
+              <span className="relative inline-block">
+                <span className="relative z-10 bg-lime px-2">TERMINAL.</span>
+              </span>
             </h1>
-            <p className="mt-6 max-w-md text-base font-medium leading-relaxed text-ink/80">
+            <p className="mt-5 max-w-md text-sm font-medium leading-relaxed text-ink/80 sm:text-base">
               images. gifs. videos. ascii out. block art. pixel grids. download
-              as png, gif, or raw escape codes. all client-side. no upload.
+              as png, gif, video, txt, or raw escape codes. all client-side. no
+              upload.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3 text-sm font-bold">
-              <span className="border-[3px] border-ink bg-bone px-3 py-2 shadow-brut-sm">
-                $ tv photo.jpg
-              </span>
-              <span className="border-[3px] border-ink bg-bone px-3 py-2 shadow-brut-sm">
-                $ tv movie.mp4
-              </span>
+            <div className="mt-6 inline-block border-[3px] border-ink bg-ink px-3 py-2 font-mono text-xs text-lime shadow-brut-sm sm:text-sm">
+              <Typewriter
+                prefix="$ tv "
+                phrases={[
+                  "photo.jpg",
+                  "movie.mp4",
+                  "loop.gif",
+                  "screenshot.png",
+                  "render.webm",
+                ]}
+              />
+            </div>
+            <div className="mt-6 hidden flex-wrap items-center gap-3 text-xs font-bold sm:flex">
+              <a
+                href="#upload"
+                className="brut-press-sm border-[3px] border-ink bg-lime px-4 py-2 uppercase tracking-widest shadow-brut-sm"
+              >
+                ▼ START
+              </a>
+              <a
+                href="#how"
+                className="brut-press-sm border-[3px] border-ink bg-bone px-4 py-2 uppercase tracking-widest shadow-brut-sm"
+              >
+                HOW IT WORKS
+              </a>
             </div>
           </div>
-          <div>
+          <div className="order-1 lg:order-2">
             <DemoStrip />
           </div>
         </section>
 
         {/* Upload zone */}
-        <section className="mt-16">
+        <section id="upload" className="mt-12 sm:mt-16">
           <UploadZone onFile={onFile} />
         </section>
 
         {/* Samples */}
-        <section className="mt-12">
-          <h2 className="mb-6 text-xl font-bold tracking-wider uppercase">
+        <section className="mt-10 sm:mt-12">
+          <h2 className="mb-5 text-base font-bold tracking-wider uppercase sm:text-xl">
             ▼ TRY A SAMPLE
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -79,9 +104,9 @@ export function Landing({
               <button
                 key={i}
                 onClick={() => onSample(s.kind, s.name)}
-                className={`border-[3px] border-ink ${s.color} shadow-brut brut-press p-6 text-left font-bold uppercase tracking-wider`}
+                className={`border-[3px] border-ink ${s.color} shadow-brut brut-press p-5 text-left font-bold uppercase tracking-wider sm:p-6`}
               >
-                <div className="text-3xl font-bold">0{i + 1}</div>
+                <div className="text-2xl font-bold sm:text-3xl">0{i + 1}</div>
                 <div className="mt-2 text-sm">{s.name}</div>
                 <div className="mt-1 text-xs opacity-70">{s.desc}</div>
               </button>
@@ -90,11 +115,11 @@ export function Landing({
         </section>
 
         {/* How it works */}
-        <section id="how" className="mt-20">
-          <h2 className="mb-8 text-xl font-bold uppercase tracking-wider">
+        <section id="how" className="mt-16 sm:mt-20">
+          <h2 className="mb-6 text-base font-bold uppercase tracking-wider sm:text-xl">
             ▼ HOW IT WORKS
           </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {[
               {
                 n: "01",
@@ -119,34 +144,39 @@ export function Landing({
             ].map((card) => (
               <div
                 key={card.n}
-                className="border-[3px] border-ink bg-bone shadow-brut p-5"
+                className="border-[3px] border-ink bg-bone p-4 shadow-brut sm:p-5"
               >
-                <div className="text-5xl font-bold leading-none text-ink/90">
+                <div className="text-4xl font-bold leading-none text-ink/90 sm:text-5xl">
                   {card.n}
                 </div>
-                <div className="mt-4 text-lg font-bold uppercase tracking-wider">
+                <div className="mt-3 text-base font-bold uppercase tracking-wider sm:text-lg">
                   {card.title}
                 </div>
-                <p className="mt-2 text-sm leading-snug text-ink/70">{card.desc}</p>
+                <p className="mt-2 text-xs leading-snug text-ink/70 sm:text-sm">
+                  {card.desc}
+                </p>
               </div>
             ))}
           </div>
         </section>
 
         {/* Big copy */}
-        <section className="mt-20">
-          <div className="border-[3px] border-ink bg-ink p-10 text-paper shadow-brut">
-            <div className="font-bold uppercase tracking-widest text-lime text-xs">
+        <section className="mt-16 sm:mt-20">
+          <div className="border-[3px] border-ink bg-ink p-6 text-paper shadow-brut sm:p-10">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-lime sm:text-xs">
               ▼ THE SHORT VERSION
             </div>
-            <p className="mt-4 text-2xl font-bold leading-snug md:text-4xl">
+            <p
+              className="mt-3 font-bold leading-snug sm:mt-4"
+              style={{ fontSize: "clamp(1.25rem, 3.5vw, 2.5rem)" }}
+            >
               Drop a file. Pick a mode. Tweak the width.<br />
               Download what comes out.
             </p>
-            <p className="mt-6 max-w-2xl text-sm leading-relaxed text-paper/70">
+            <p className="mt-5 max-w-2xl text-xs leading-relaxed text-paper/70 sm:mt-6 sm:text-sm">
               Everything runs in your browser. Your files never leave your
               machine. There is no backend. There is no analytics. There is no
-              account. The website is 200kb and the source is 1500 lines.
+              account. The website is 230kb gzipped and the source is open.
             </p>
           </div>
         </section>
